@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chess tactics trainer</title>
+<meta name="claude:search" content="Interactive chess tactics trainer with rated puzzles from 1500 to 2000, half with White to move and half with Black. Solve on a cobalt blue board by dragging or tapping pieces, get hints, replay solutions, and track a puzzle rating, streak and weak themes. Similar to Lichess or Chess.com puzzles.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2447c6,#101c4d);--deep:light-dark(#1a359c,#0a1335);--ink:#fff;--soft:#d3dcff;--hot:#ff8562;--on:#1b0d08;--lt:#eef1fd;--dk:#7f9aec}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1160px;margin:auto;padding:20px 16px 32px;display:grid;gap:20px 36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:680px){main{grid-template-columns:minmax(0,1.45fr) minmax(230px,1fr)}}
+h1{font-size:22px;line-height:1.1;margin:0}h2{font-size:clamp(32px,4.6vw,48px);line-height:1.05;margin:0 0 8px}h3{font-size:18px;margin:0 0 10px}
+p{margin:0 0 12px}
+#board{position:relative;width:100%;max-width:min(100%,calc(100vh - 60px));min-width:min(100%,300px);aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);user-select:none;-webkit-user-select:none;touch-action:none;border-radius:6px;overflow:hidden}
+.sq{position:relative;background:var(--lt);border:0;padding:0;margin:0;cursor:pointer;color:#3c57b3;font:700 13px/1 inherit}
+.sq.d{background:var(--dk);color:#fff}
+.sq svg{position:absolute;inset:3%;width:94%;height:94%;pointer-events:none}
+.sq.last::before,.sq.sel::before,.sq.hint::before{content:"";position:absolute;inset:0;background:#ffd45e99}
+.sq.sel::before{background:#ff8562cc}.sq.hint::before{background:#ff8562}
+.sq.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#14286f99;z-index:2}
+.sq.to.cap::after{inset:5%;background:none;border:5px solid #14286f99}
+.sq.chk{box-shadow:inset 0 0 0 5px #e02f1f}
+.sq i{position:absolute;font:700 13px/1 "Familjen Grotesk",sans-serif;pointer-events:none}.sq .f{right:3px;bottom:3px}.sq .n{left:3px;top:3px}
+.sq:focus-visible{outline:4px solid #ff8562;outline-offset:-4px;z-index:3}
+#ghost{position:fixed;pointer-events:none;z-index:9;display:none}#ghost svg{width:100%;height:100%}
+#promo{position:absolute;inset:0;background:#0a1335cc;display:none;place-content:center;grid-auto-flow:column;gap:8px;z-index:8}
+#promo button{width:64px;height:64px;padding:4px;background:#eef1fd}
+button,select{font:inherit;font-weight:700;min-height:44px;border-radius:6px;border:0;padding:8px 16px;cursor:pointer}
+button{background:var(--deep);color:#fff}button:disabled{opacity:.45;cursor:default}
+[hidden]{display:none!important}
+button.sq{min-height:0;border-radius:0;padding:0;background:var(--lt)}button.sq.d{background:var(--dk)}
+button.go{background:var(--hot);color:var(--on)}
+select{width:100%;background:var(--deep);color:#fff;font-size:16px}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}.row button{flex:1 1 auto}
+#msg{min-height:3em;color:var(--soft)}
+#moves{min-height:1.5em;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}.stats b{display:block;font-size:30px;line-height:1.1}.stats span{color:var(--soft);font-size:14px}
+label{display:block;margin-bottom:10px;color:var(--soft);font-size:15px}
+a{color:#fff}
+footer{background:var(--deep)}footer>div{max-width:1160px;margin:auto;padding:28px 16px 40px;display:grid;gap:28px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.bar{display:grid;grid-template-columns:9em 1fr 4em;gap:10px;align-items:center;margin-bottom:8px;font-size:15px}.bar u{height:12px;background:#ffffff26;display:block}.bar u s{display:block;height:100%;background:var(--hot)}
+.bar em{font-style:normal;text-align:right}ol{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+footer p,footer li{color:var(--soft)}footer .go{margin-top:6px}
+</style></head><body>
+<main>
+<div><div id="board" aria-label="Chess board"></div></div>
+<section>
+<h1>Chess tactics trainer</h1>
+<div style="height:18px"></div>
+<h2 id="turn">Loading</h2>
+<p id="msg" role="status" aria-live="polite">Setting up the board.</p>
+<p id="moves"></p>
+<div class="row" id="acts"><button id="hint">Hint</button><button id="show">Show solution</button><button id="retry">Restart puzzle</button><button id="next" class="go">Next puzzle</button></div>
+<div class="row" id="nav" hidden><button id="back" aria-label="Previous move">◀ Back</button><button id="fwd" aria-label="Next move">Forward ▶</button></div>
+<div class="stats"><div><b id="elo"></b><span>Your rating</span></div><div><b id="streak"></b><span>Streak</span></div><div><b id="acc"></b><span>First-try solves</span></div></div>
+<label>Play as<select id="side"><option value="mix">Mix of White and Black</option><option value="w">White only</option><option value="b">Black only</option></select></label>
+<label>Difficulty<select id="lvl"><option value="auto">Match my rating</option><option value="1500-1650">1500 to 1649</option><option value="1650-1800">1650 to 1799</option><option value="1800-2000">1800 to 1999</option><option value="1500-2000">Anything, 1500 to 1999</option></select></label>
+<label>Theme<select id="theme"><option value="">All themes, hidden until solved</option></select></label>
+</section>
+</main>
+<footer><div>
+<section><h3>First-try solves by theme, weakest first</h3><div id="weak"></div></section>
+<section><h3>How to train with this</h3><ol><li>Before you touch a piece, list every check, capture and threat.</li><li>Calculate to the end of the line, including the best defence, then move.</li><li>Your first wrong move, a hint or the solution counts as a miss.</li><li>Replay your misses after a day or more, until you solve them on sight.</li></ol></section>
+<section><h3>Missed puzzles</h3><p id="missed"></p><button id="redo" class="go">Replay misses</button><p style="margin-top:20px;font-size:14px">Puzzles and their ratings: Lichess open database (CC0). Progress is saved in this browser only.</p></section>
+</div></footer>
+<div id="ghost"></div>
+<script src="chess.js"></script><script src="pieces.js"></script>
+<script>{
+const $=i=>document.getElementById(i),KEY='tactics-v1',GEN=new Set('short long veryLong oneMove middlegame endgame opening crushing advantage master masterVsMaster superGM equality mate'.split(' '));
+const NAMES={xRayAttack:'X-ray attack',mateIn1:'Mate in 1',mateIn2:'Mate in 2',mateIn3:'Mate in 3',mateIn4:'Mate in 4',mateIn5:'Mate in 5 or more',enPassant:'En passant',kingsideAttack:'Kingside attack',queensideAttack:'Queenside attack',zugzwang:'Zugzwang',attackingF2F7:'Attacking f2 or f7'};
+const nm=t=>NAMES[t]||t.replace(/([A-Z])/g,' $1').toLowerCase().replace(/^./,c=>c.toUpperCase());
+let st={elo:1700,streak:0,done:{},side:'mix',lvl:'auto',theme:'',last:'b',cur:null};
+try{Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+let P=[],p,g,mv=[],ply=0,sel=null,over=true,scored=false,redo=false,busy=0,view=null,hinted=null,drag=null,supp=false;
+const uci=m=>m.from+m.to+(m.promotion||'');
+const mk=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
+const svg=k=>`<svg viewBox="0 0 45 45">${PIECES[k]}</svg>`;
+const key=x=>x.color=='w'?x.type.toUpperCase():x.type;
+const posAt=n=>{const c=new Chess(p.fen);let l;for(let i=0;i<n;i++)l=c.move(mk(mv[i]));return[c,l]};
+function draw(){
+ const[c,l]=posAt(view??ply),fl=p.side=='b',legal=sel?c.moves({square:sel,verbose:true}):[];
+ const foc=document.activeElement?.dataset?.s;let h='';
+ for(let r=0;r<8;r++)for(let f=0;f<8;f++){const F=fl?7-f:f,R=fl?r+1:8-r,s='abcdefgh'[F]+R,x=c.get(s),t=legal.find(m=>m.to==s);
+  const k=['sq'];if((F+R)%2)k.push('d');if(l&&(l.from==s||l.to==s))k.push('last');if(sel==s)k.push('sel');if(hinted==s)k.push('hint');if(t){k.push('to');if(x||t.flags.includes('e'))k.push('cap')}if(x&&x.type=='k'&&x.color==c.turn()&&c.in_check())k.push('chk');
+  h+=`<button class="${k.join(' ')}" data-s="${s}" aria-label="${s}${x?' '+(x.color=='w'?'white ':'black ')+{p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'}[x.type]:''}">${x?svg(key(x)):''}${r==7?`<i class="f">${s[0]}</i>`:''}${f==0?`<i class="n">${R}</i>`:''}</button>`}
+ $('board').innerHTML=h+'<div id="promo"></div>';
+ if(foc)$('board').querySelector(`[data-s=${foc}]`)?.focus({preventScroll:true});
+ const c2=new Chess(p.fen);let out='';for(let i=0;i<(view??ply);i++){const n=c2.fen().split(' ')[5],w=c2.turn()=='w';out+=(w?n+'. ':i?'':n+'… ')+c2.move(mk(mv[i])).san+' '}$('moves').textContent=out;
+ $('nav').hidden=!over;$('hint').disabled=$('show').disabled=over;$('back').disabled=(view??ply)<=0;$('fwd').disabled=(view??ply)>=mv.length;$('next').textContent=over||scored?'Next puzzle':'Skip puzzle';
+}
+function stats(){
+ $('elo').textContent=Math.round(st.elo);$('streak').textContent=st.streak;
+ const d=Object.entries(st.done),ok=d.filter(e=>e[1].ok).length;$('acc').textContent=d.length?ok+'/'+d.length:'0';
+ const by={},pm=new Map(P.map(x=>[x.id,x]));for(const[id,v]of d){const x=pm.get(id);if(x)for(const t of x.themes)if(!GEN.has(t)){(by[t]??=[0,0])[1]++;by[t][0]+=v.ok?1:0}}
+ const L=Object.entries(by).sort((a,b)=>a[1][0]/a[1][1]-b[1][0]/b[1][1]||b[1][1]-a[1][1]).slice(0,8);
+ $('weak').innerHTML=L.length?L.map(([t,[a,n]])=>`<div class="bar"><span>${nm(t)}</span><u><s style="width:${a/n*100}%"></s></u><em>${a} of ${n}</em></div>`).join(''):'<p>Solve a few puzzles and your weak spots appear here.</p>';
+ const m=misses().length;$('missed').textContent=m?`${m} to revisit.`:'None waiting.';$('redo').disabled=!m;
+}
+const misses=()=>P.filter(x=>st.done[x.id]&&!st.done[x.id].ok&&!st.done[x.id].fixed);
+function score(ok){if(scored)return;scored=true;
+ if(redo){if(ok)st.done[p.id].fixed=1}
+ else{const e=1/(1+10**((p.r-st.elo)/400)),n=Object.keys(st.done).length;st.elo+=(n<20?40:20)*((ok?1:0)-e);st.streak=ok?st.streak+1:0;st.done[p.id]={ok}}
+ save();stats()}
+function load(x,re){p=x;redo=!!re;mv=p.moves.split(' ');ply=0;sel=hinted=view=null;over=false;scored=!!st.done[p.id]&&!redo;st.cur=re?null:p.id;save();start()}
+function start(){ply=0;sel=hinted=view=null;over=false;const b=++busy;const s=p.side=='w'?'White':'Black';$('turn').textContent=s+' to move';$('msg').textContent='Find the best move for '+s+'.';draw();setTimeout(()=>{if(b==busy){ply=1;busy=0;draw()}},600)}
+function pick(){
+ const[lo,hi]=st.lvl=='auto'?[0,9999]:st.lvl.split('-').map(Number);
+ let c=P.filter(x=>!st.done[x.id]&&x.id!=p?.id&&x.r>=lo&&x.r<hi&&(!st.theme||x.themes.includes(st.theme))&&(st.side=='mix'||x.side==st.side));
+ if(st.side=='mix'){const w=st.last=='w'?'b':'w',d=c.filter(x=>x.side==w);if(d.length)c=d}
+ if(st.lvl=='auto'){c.sort((a,b)=>Math.abs(a.r-st.elo)-Math.abs(b.r-st.elo));c=c.slice(0,12)}
+ if(!c.length){over=true;busy=0;$('turn').textContent='All solved here';$('msg').textContent='No unsolved puzzles match these settings. Change the side, difficulty or theme.';if(p)draw();return}
+ const x=c[Math.random()*c.length|0];st.last=x.side;load(x)}
+function finish(won){over=true;busy=0;view=ply=mv.length;sel=hinted=null;
+ $('turn').textContent=won?'Solved':'Solution';
+ $('msg').innerHTML=`Rated ${p.r}. ${p.themes.filter(t=>!GEN.has(t)).map(t=>nm(t)+'. ').join('')}<a href="https://lichess.org/training/${encodeURIComponent(p.id)}">Open on Lichess</a>`;draw()}
+function play(m){
+ const[c]=posAt(ply);sel=hinted=null;const t=c.move(m);if(!t)return draw();
+ const right=uci(t)==mv[ply]||c.in_checkmate();
+ if(!right){score(false);$('msg').textContent=`${t.san} isn't it. Look again: what does your opponent have to answer?`;return draw()}
+ if(uci(t)!=mv[ply])mv=[...mv.slice(0,ply),uci(t)];
+ ply++;if(ply>=mv.length){score(true);return finish(true)}
+ $('msg').textContent=`${t.san} is right. Keep going.`;const b=++busy;draw();setTimeout(()=>{if(b==busy){ply++;busy=0;draw()}},500)}
+function tryMove(to){const[c]=posAt(ply),o=c.moves({square:sel,verbose:true}).filter(m=>m.to==to);if(!o.length)return false;
+ if(o[0].promotion){const from=sel,q=$('promo');q.style.display='grid';q.innerHTML=['q','n','r','b'].map(k=>`<button data-k="${k}" aria-label="Promote to ${{q:'queen',n:'knight',r:'rook',b:'bishop'}[k]}">${svg(p.side=='w'?k.toUpperCase():k)}</button>`).join('');q.onclick=e=>{e.stopPropagation();const k=e.target.closest('button')?.dataset.k;if(k)play({from,to,promotion:k});else{sel=null;draw()}}}
+ else play({from:sel,to});return true}
+const own=s=>{const x=posAt(ply)[0].get(s);return x&&x.color==p.side};
+function tap(s){if(over||busy)return;if(sel&&sel!=s&&tryMove(s))return;sel=own(s)&&sel!=s?s:null;draw()}
+$('board').addEventListener('click',e=>{if(supp){supp=false;return}const s=e.target.closest('.sq')?.dataset.s;if(s)tap(s)});
+$('board').addEventListener('pointerdown',e=>{supp=false;const s=e.target.closest('.sq')?.dataset.s;if(s&&!over&&!busy&&own(s))drag={s,x:e.clientX,y:e.clientY,on:false}});
+addEventListener('pointermove',e=>{if(!drag)return;const G=$('ghost');if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;drag.on=true;sel=drag.s;draw();const q=$('board').querySelector(`[data-s=${drag.s}]`);G.innerHTML=q.querySelector('svg').outerHTML;G.style.width=G.style.height=q.offsetWidth+'px';G.style.display='block';q.querySelector('svg').style.opacity=.25}
+ const w=G.offsetWidth/2;G.style.left=e.clientX-w+'px';G.style.top=e.clientY-w+'px'});
+addEventListener('pointerup',e=>{const d=drag;drag=null;if(!d||!d.on)return;$('ghost').style.display='none';supp=true;setTimeout(()=>supp=false,50);const s=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq')?.dataset.s;if(!s||s==d.s||!tryMove(s)){if(s!=d.s)sel=null;draw()}});
+addEventListener('pointercancel',()=>{drag=null;$('ghost').style.display='none'});
+$('hint').onclick=()=>{if(over||busy)return;score(false);sel=null;hinted=mv[ply].slice(0,2);$('msg').textContent='Move the highlighted piece.';draw()};
+$('show').onclick=()=>{if(over)return;score(false);mv=p.moves.split(' ');finish(false);view=1;draw()};
+$('retry').onclick=()=>{mv=p.moves.split(' ');start()};
+$('next').onclick=()=>{if(redo){const m=misses().filter(x=>x.id!=p.id);if(m.length)return load(m[0],true)}pick()};
+$('redo').onclick=()=>{const m=misses();if(m.length){load(m[0],true);$('board').scrollIntoView({block:'start'})}};
+const step=d=>{if(!over)return;view=Math.max(0,Math.min(mv.length,(view??ply)+d));draw()};
+$('back').onclick=()=>step(-1);$('fwd').onclick=()=>step(1);
+addEventListener('keydown',e=>{if(e.target.tagName=='SELECT')return;if(e.key=='ArrowLeft')step(-1);if(e.key=='ArrowRight')step(1)});
+fetch('puzzles.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{P=d;
+ const n={};P.forEach(x=>x.themes.forEach(t=>{if(!GEN.has(t))n[t]=(n[t]||0)+1}));
+ $('theme').innerHTML+=Object.entries(n).filter(e=>e[1]>=5||e[0]==st.theme).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`<option value="${t}">${nm(t)} (${c})</option>`).join('');
+ for(const i of['side','lvl','theme']){$(i).value=st[i];$(i).onchange=()=>{st[i]=$(i).value;save();pick()}}
+ stats();const c=P.find(x=>x.id==st.cur&&!st.done[x.id]);c?load(c):pick()}).catch(()=>{$('turn').textContent='Puzzles didn’t load';$('msg').textContent='Reload the page to try again.'});
+}</script></body></html>
